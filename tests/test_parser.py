@@ -4,7 +4,18 @@ import pytest
 
 from cvlac_json import extract, normalize_cod_rh
 from cvlac_json.other_sections import gazette_source
-from cvlac_json.parser import build, ensure_owner, find_doi, items, owner_variant, product_lists, split_authors, work_from_item
+from cvlac_json.parser import (
+    build,
+    ensure_owner,
+    find_doi,
+    items,
+    owner_variant,
+    product_lists,
+    split_authors,
+    strip_id_number,
+    strip_id_numbers,
+    work_from_item,
+)
 
 COD = "0000000001"
 
@@ -349,3 +360,51 @@ def test_owner_added_or_found_by_variant():
         "product_hash_repeated": 0,
         "product_hash_from_text": 0,
     }
+
+
+@pytest.mark.parametrize(
+    ("raw", "clean"),
+    [
+        ("Adriana Maria Ramirez Saenz 12345678", "Adriana Maria Ramirez Saenz"),
+        ("1234567890 Rojas Vanegas", "Rojas Vanegas"),
+        ("Chiesie Camila Prieto Granados1234567", "Chiesie Camila Prieto Granados"),
+        ("Juan Pérez C.C. 12.345.678", "Juan Pérez"),
+        ("Cédula Ciudadanía Martínez 12345678", "Martínez"),
+        ("katie sweet (12345678)", "katie sweet"),
+        ("12345678", None),
+        ("Ana Gómez 12345", "Ana Gómez 12345"),  # 5 digits: not an identity document
+        ("DOI: 10.1016/S0012345678", "DOI: 10.1016/S0012345678"),  # a DOI parsed as an author: left as it is
+        (None, None),
+    ],
+)
+def test_strip_id_number(raw, clean):
+    assert strip_id_number(raw) == clean
+
+
+def test_strip_id_numbers_profile_and_people():
+    data = {
+        "profile": {
+            "Nombre": "Ana Ruiz 12345678",
+            "Nombre en citaciones": "RUIZ, ANA",
+            "full_name": "Ana Ruiz 12345678",
+            "first_names": ["Ana"],
+            "last_names": ["Ruiz", "12345678"],
+        },
+        "works": [{"authors": [{"full_name": "12345678 GRANDA CARVAJAL"}, {"full_name": "DOI: 10.1016/S0012345678"}]}],
+        "events": [{"name": "Congreso 1234567", "participants": [{"name": "Luis Paz 87654321", "role": None}]}],
+        "other_products": {"Trabajos dirigidos": [{"authors": [{"full_name": "Eva Luz 1234567890", "type": "student"}]}]},
+        "counts": {},
+    }
+    strip_id_numbers(data)
+    p = data["profile"]
+    assert (p["Nombre"], p["full_name"], p["last_names"]) == ("Ana Ruiz", "Ana Ruiz", ["Ruiz"])
+    assert p["Nombre en citaciones"] == "RUIZ, ANA"
+    assert [a["full_name"] for a in data["works"][0]["authors"]] == ["GRANDA CARVAJAL", "DOI: 10.1016/S0012345678"]
+    assert data["events"][0]["name"] == "Congreso 1234567"  # only people's names change
+    assert data["events"][0]["participants"][0]["name"] == "Luis Paz"
+    assert data["other_products"]["Trabajos dirigidos"][0]["authors"][0]["full_name"] == "Eva Luz"
+    assert data["counts"]["id_numbers_removed_from_names"] == 6
+
+
+def test_extract_counts_id_numbers_removed(data):
+    assert data["counts"]["id_numbers_removed_from_names"] == 0

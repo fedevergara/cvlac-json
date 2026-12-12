@@ -4,6 +4,9 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 
 ## [Sin publicar]
 
+### Corregido
+- Sin documentos de identidad en los nombres de persona: al terminar la extracción se quita todo número de 6 o más dígitos (con la etiqueta "C.C.", "Cédula de ciudadanía" o "Cod" que lo preceda) de `Nombre`, `Nombre en citaciones`, `full_name`, `first_names` y `last_names` del perfil, del `full_name` de autores, directores y estudiantes y del `name` de los participantes de eventos. Los nombres con forma de DOI no se tocan; el reconocimiento del dueño y el `product_hash` no cambian. Nuevo conteo `id_numbers_removed_from_names`. En los 437.607 CvLAC de agosto de 2026: 30 perfiles y 183 nombres en 71 CV. §5 y §15 del esquema.
+
 ## [0.11.0] - 2026-11-10
 
 ### Añadido

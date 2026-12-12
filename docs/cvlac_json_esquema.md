@@ -98,6 +98,8 @@ Objeto con las filas de la tabla "Hoja de vida" de la página; las claves son la
 
 El nombre y el nombre en citaciones se usan para reconocer al dueño del CV entre los autores.
 
+**Sin documentos de identidad en los nombres.** Algunas personas escriben su cédula en el nombre del CvLAC ("Ana Ruiz 12345678", "12345678 Ruiz Paz", "Ruiz Paz12345678"). Al terminar, todo número de 6 o más dígitos (con o sin separadores de miles) se quita de los nombres de persona del documento, con la etiqueta que lo preceda ("C.C.", "Cédula de ciudadanía", "Cod"): `Nombre`, `Nombre en citaciones`, `full_name`, `first_names` y `last_names` del perfil (las partes que quedan vacías se quitan), el `full_name` de autores, directores y estudiantes y el `name` de los participantes de eventos. Un nombre con forma de DOI ("DOI: 10.…") no se toca. El reconocimiento del dueño y el `product_hash` usan la página tal como está. `counts.id_numbers_removed_from_names` cuenta los nombres cambiados. En los 437.607 CvLAC de `dam` (agosto de 2026) son 30 perfiles y 183 nombres en 71 CV.
+
 **Nombres y apellidos.** Se conservan `Nombre` y `Nombre en citaciones` y se agregan `full_name`, `first_names` y `last_names`, como en ImpactU. La separación usa, en este orden:
 
 1. `page`: la página escribe el nombre como `NOMBRES&nbsp;APELLIDO1&nbsp;APELLIDO2`; esas partes se usan si coinciden con los apellidos de `Nombre en citaciones` (lo que va antes de la coma).
@@ -370,6 +372,7 @@ Objeto de conteos (enteros):
 | `owner_by_name_variant`, `owner_added` | Registros en que el dueño se reconoció por una forma abreviada de su nombre, o se agregó porque no estaba en la lista (§10). |
 | `product_hash_repeated` | Registros cuya clave de `product_hash` ya tenía otro registro del CV y llevan un número de repetición (§21). |
 | `product_hash_from_text` | Registros sin título cuyo `product_hash` se calculó con su texto (§21). |
+| `id_numbers_removed_from_names` | Nombres de persona de los que se quitó un documento de identidad (§5). |
 | `products_with_affiliation` | Patentes y demás productos (sin las tesis) con al menos una afiliación del dueño. |
 | `works_only_in_scienti`, `section_items_only_in_scienti`, … | Solo con `--scienti full`. |
 

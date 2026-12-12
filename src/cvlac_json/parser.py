@@ -961,6 +961,72 @@ def add_product_hashes(data):
     counts["product_hash_from_text"] = sum(k[0] != rec.get("title") for k, (_, rec) in zip(keys, recs, strict=True))
 
 
+# A number of 6 or more digits (thousands separators allowed) inside a person's name is an identity document
+# typed into the name: 'Adriana Maria Ramirez Saenz 12345678', '12345678 Rojas Vanegas', 'Prieto Granados1234567'.
+# The page shows it; the JSON does not. An identity label right before it goes too ('C.C. 12345678').
+ID_NUMBER = re.compile(
+    r"(?:\b(?:c[ée]dula(?:\s+de)?(?:\s+ciudadan[ií]a)?|c\.?\s?c\.?|cod\.?|n[oº°]\.?)\s*[:#.-]?\s*)?"
+    r"[0-9](?:[.,]?[0-9]){5,}",
+    flags=re.I,
+)
+ID_LABEL = re.compile(r"\bc[ée]dula(?:\s+de)?\s+ciudadan[ií]a\b", flags=re.I)
+DOI_LIKE = re.compile(r"^\s*doi\b|\b10\.\d{4,9}/", flags=re.I)  # a DOI parsed as an author name: left as it is
+
+
+def strip_id_number(name):
+    """The name without identity document numbers; None when nothing is left. DOIs and other text: unchanged."""
+    if not isinstance(name, str) or DOI_LIKE.search(name) or not ID_NUMBER.search(name):
+        return name
+    s = ID_LABEL.sub(" ", ID_NUMBER.sub(" ", name))
+    s = re.sub(r"\(\s*\)|\[\s*\]", " ", s)
+    s = re.sub(r"\s+([,;:.)\]])", r"\1", " ".join(s.split())).strip(" -_,;:/")
+    return s or None
+
+
+def strip_id_numbers(data):
+    """Identity document numbers out of every person name of the CV: the profile (`Nombre`, `Nombre en citaciones`,
+    `full_name`, `first_names`, `last_names`), the `full_name` of authors, advisors and students, and the `name` of
+    event participants. Runs on the finished document, so parsing and owner matching see the page as it is (the
+    product hash does not use names). counts.id_numbers_removed_from_names: names changed."""
+    changed = 0
+
+    def fix(d, key):
+        nonlocal changed
+        v = d.get(key)
+        new = strip_id_number(v)
+        if new != v:
+            d[key] = new
+            changed += 1
+
+    p = data.get("profile") or {}
+    for k in ("Nombre", "Nombre en citaciones", "full_name"):
+        fix(p, k)
+    for k in ("first_names", "last_names"):
+        if isinstance(p.get(k), list):
+            parts = [strip_id_number(x) for x in p[k]]
+            if parts != p[k]:
+                changed += 1
+                p[k] = [x for x in parts if x]
+
+    def walk(v, in_participants=False):
+        if isinstance(v, dict):
+            if "full_name" in v:
+                fix(v, "full_name")
+            if in_participants and "name" in v:
+                fix(v, "name")
+            for k, x in v.items():
+                walk(x, k == "participants")
+        elif isinstance(v, list):
+            for x in v:
+                walk(x, in_participants)
+
+    for k, v in data.items():
+        if k != "profile":
+            walk(v)
+    data.setdefault("counts", {})["id_numbers_removed_from_names"] = changed
+    return data
+
+
 def count(out):
     old = out.get("counts", {})
     c = {
@@ -991,6 +1057,7 @@ def count(out):
         "owner_added",
         "product_hash_repeated",
         "product_hash_from_text",
+        "id_numbers_removed_from_names",
     ):
         if k in old:
             c[k] = old[k]
@@ -1113,6 +1180,7 @@ def extract(
         ensure_owner(data)  # records added from Scienti
     ror_affiliations.enrich(data, ror=ror, progress=progress)
     progress("Finishing")
+    strip_id_numbers(data)
     count(data)
     tidy(data)
     return data
